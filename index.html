@@ -172,26 +172,28 @@
     <div class="grid-gps">
       <div>
         <label>Latitude (°)</label>
-        <input type="number" step="any" id="latInput" placeholder="9.0124" oninput="geoToProj()">
+        <input type="number" step="any" id="latInput" readonly style="background:#E2E8F0" placeholder="9.0124" oninput="geoToProj()">
       </div>
       <div>
         <label>Longitude (°)</label>
-        <input type="number" step="any" id="lonInput" placeholder="38.7812" oninput="geoToProj()">
+        <input type="number" step="any" id="lonInput" readonly style="background:#E2E8F0" placeholder="38.7812" oninput="geoToProj()">
       </div>
       <div>
         <label>Altitude (masl)</label>
-        <input type="number" step="any" id="altInput" placeholder="2355">
+        <input type="number" step="any" id="altInput" readonly style="background:#E2E8F0" placeholder="2355">
       </div>
       <button class="btn btn-primary" id="gpsBtn" onclick="captureGPS()" title="Capture GPS & Elevation">📍 GPS</button>
     </div>
+    <div style="border:1px dashed #64748B; border-radius:8px; padding:8px; margin-top:8px;"><strong>External GPS device (manual, WGS 84)</strong><div class="grid-2"><div><label>Latitude (°)</label><input type="number" step="any" id="extLat"></div><div><label>Longitude (°)</label><input type="number" step="any" id="extLon"></div><div><label>Altitude (masl)</label><input type="number" step="any" id="extAlt"></div><div><label>Device name</label><input type="text" step="any" id="extDevice"></div></div></div>
+    <input type="hidden" id="gpsAcc"><input type="hidden" id="gpsTime"><input type="hidden" id="lulcAuto"><input type="hidden" id="lulcKey">
     <div class="grid-2" id="projRow" style="margin-top:8px;">
       <div>
         <label id="eastLabel">Easting (m)</label>
-        <input type="number" step="any" id="eastInput" placeholder="472000" oninput="projToGeo()">
+        <input type="number" step="any" id="eastInput" readonly style="background:#E2E8F0" placeholder="472000" oninput="projToGeo()">
       </div>
       <div>
         <label id="northLabel">Northing (m)</label>
-        <input type="number" step="any" id="northInput" placeholder="996000" oninput="projToGeo()">
+        <input type="number" step="any" id="northInput" readonly style="background:#E2E8F0" placeholder="996000" oninput="projToGeo()">
       </div>
     </div>
     <button type="button" class="btn btn-secondary" onclick="fetchSoil()">🌍 Get SoilGrids soil data</button>
@@ -208,7 +210,8 @@
       <div><label>Driving depth (cm)</label><input type="number" id="dDrive" value="10" oninput="saveDraft()"></div>
     </div>
     <div class="grid-2" style="margin-bottom:8px;">
-      <div><label>Land use / cover</label><input type="text" id="landUse" placeholder="e.g. Cropland, fallow"></div>
+      <div><label>Land cover from Sentinel-2 (auto)</label><input type="text" id="lulcShow" readonly style="background:#E2E8F0"><button type="button" class="btn btn-primary" onclick="fetchLulc()">🛰️ Get land cover</button></div>
+      <div><label>Land use / cover (field observation)</label><input type="text" id="landUse" placeholder="e.g. Cropland, fallow"></div>
       <div><label>Initial soil moisture</label><select id="moisture"><option value="">Select</option><option>Dry</option><option>Slightly moist</option><option>Moist</option><option>Wet</option></select></div>
     </div>
     <label>What do you read?</label>
@@ -255,7 +258,7 @@ function gpsMsg(t, color) {
   el.textContent = t; el.style.color = color || '#64748B';
 }
 
-let gpsWatchId = null;
+let gpsWatchId = null, gpsRun = 0;
 function captureGPS() {
   if (!navigator.geolocation) { gpsMsg('This browser has no geolocation support.', '#B91C1C'); gpsHelp('off'); return; }
   if (!window.isSecureContext) {
@@ -268,7 +271,9 @@ function captureGPS() {
   btn.disabled = true; btn.textContent = '⏳';
   gpsMsg('Searching for satellites… stay in the open, this can take up to a minute.');
   let best = null;
+  const run = ++gpsRun;
   const finish = () => {
+    if (run !== gpsRun) return;
     if (gpsWatchId !== null) { navigator.geolocation.clearWatch(gpsWatchId); gpsWatchId = null; }
     clearTimeout(stopTimer);
     btn.disabled = false; btn.textContent = '📍 GPS';
@@ -278,9 +283,13 @@ function captureGPS() {
     document.getElementById('lonInput').value = c.longitude.toFixed(6);
     if (c.altitude !== null && !isNaN(c.altitude)) document.getElementById('altInput').value = c.altitude.toFixed(1);
     geoToProj();
+    $('gpsAcc').value = Math.round(c.accuracy);
+    $('gpsTime').value = new Date(best.timestamp).toLocaleString();
+    if (c.altitude === null) $('altInput').value = '';
     fetchSoil();
+    fetchLulc();
     gpsMsg(`Fix captured: ±${Math.round(c.accuracy)} m horizontal` +
-      (c.altitude === null ? ' (device gave no altitude – enter it manually)' : '') +
+      (c.altitude === null ? ' (device gave no altitude – use the external device box)' : '') +
       (c.accuracy > 100 ? '. This is only approximate: turn on Precise location and tap GPS again.' : ''), c.accuracy > 100 ? '#92400E' : '#15803D');
     gpsHelp(c.accuracy > 100 ? 'off' : null);
   };
@@ -492,7 +501,7 @@ const TIMES = INTERVALS.reduce((a, d) => { a.push((a.length ? a[a.length - 1] : 
 const N = TIMES.length, LAST = TIMES[N - 1];
 const KEY = 'ir_kostiakov_sites_v1', DRAFT = 'ir_kostiakov_draft_v1';
 const $ = id => document.getElementById(id);
-const FIELDS = ['enumName','siteId','mHorizon','mTexture','mColour','mPh','soilUnit','depthInterval','surveyDate','crsSelect','latInput','lonInput','altInput','eastInput','northInput','dInner','dOuter','dDrive','landUse','moisture','readMode','fieldNotes'];
+const FIELDS = ['extLat','extLon','extAlt','extDevice','gpsAcc','gpsTime','lulcAuto','lulcKey','enumName','siteId','mHorizon','mTexture','mColour','mPh','soilUnit','depthInterval','surveyDate','crsSelect','latInput','lonInput','altInput','eastInput','northInput','dInner','dOuter','dDrive','landUse','moisture','readMode','fieldNotes'];
 const blank = () => [0,1,2].map(() => ({ level: Array(N).fill(''), refill: Array(N).fill('') }));
 let reps = blank(), activeRep = 0, results = [], pooled = null;
 const num = v => (v === '' || v == null || isNaN(parseFloat(v))) ? null : parseFloat(v);
@@ -692,6 +701,8 @@ function apply(p) {
   FIELDS.forEach(id => { $(id).value = p[id] ?? ''; });
   reps = p.reps ? JSON.parse(JSON.stringify(p.reps)) : blank();
   soil = p.soilGrids || null; showSoil();
+  ['extLat','extLon','extAlt','extDevice','gpsAcc','gpsTime','lulcAuto','lulcKey'].forEach(id => { $(id).value = (p.f || p)[id] || ''; });
+  showLulc();
   $('projRow').style.display = crsInfo($('crsSelect').value) ? '' : 'none';
   fillInputs(); onModeChange();
 }
@@ -717,7 +728,11 @@ function refreshSaved() {
 const resetTimers = () => { timers = [0,1,2].map(() => ({ acc: 0, start: null, seen: -1 })); tick(); };
 function loadSite(i) {
   if (timers.some(t => t.start) && !confirm('A stopwatch is running. Stop it and open the saved site?')) return;
-  resetTimers(); apply(savedSites()[i]); saveDraft(); toggleSection('queuePanel');
+  resetTimers();
+  gpsRun++;
+  if (gpsWatchId !== null) { navigator.geolocation.clearWatch(gpsWatchId); gpsWatchId = null; }
+  $('gpsBtn').disabled = false; $('gpsBtn').textContent = '📍 GPS';
+  apply(savedSites()[i]); saveDraft(); toggleSection('queuePanel');
 }
 function deleteSite(i) {
   const list = savedSites();
@@ -726,7 +741,7 @@ function deleteSite(i) {
 }
 function newSite() {
   if (reps.some(r => r.level.some(v => v !== '')) && !confirm('Clear the screen? Save first if you need these readings.')) return;
-  ['mHorizon','mTexture','mColour','mPh','soilUnit','latInput','lonInput','altInput','eastInput','northInput','fieldNotes','landUse'].forEach(id => { $(id).value = ''; });
+  ['mHorizon','mTexture','mColour','mPh','soilUnit','latInput','lonInput','altInput','eastInput','northInput','fieldNotes','landUse','extLat','extLon','extAlt','extDevice','gpsAcc','gpsTime','lulcAuto','lulcKey','lulcShow'].forEach(id => { $(id).value = ''; });
   $('siteId').value = `IR-${String(savedSites().length + 1).padStart(2, '0')}`;
   $('surveyDate').value = todayStr();
   reps = blank(); soil = null; showSoil(); resetTimers(); fillInputs(); recalculate(); saveDraft();
@@ -1055,6 +1070,8 @@ function exportSiteExcel() {
     ['Altitude (masl)', num(p.altInput)], ['Inner ring diameter (cm)', num(p.dInner)], ['Outer ring diameter (cm)', num(p.dOuter)], ['Ring driving depth (cm)', num(p.dDrive)],
     ['Land use / cover', p.landUse], ['Initial soil moisture', p.moisture], ['Notes', p.fieldNotes]];
   meta.forEach((m, i) => { sum.v(0, 3 + i, m[0]); sum.v(1, 3 + i, m[1]); });
+  [['GPS accuracy (m)', num(p.gpsAcc)], ['GPS capture time', p.gpsTime || ''], ['External latitude', num(p.extLat)], ['External longitude', num(p.extLon)],
+    ['External altitude (masl)', num(p.extAlt)], ['External device', p.extDevice || ''], ['Sentinel-2 land cover (auto)', p.lulcKey === `${p.latInput},${p.lonInput}` ? p.lulcAuto : '']].forEach((m, i) => { sum.v(3, 3 + i, m[0]); sum.v(4, 3 + i, m[1]); });
   ['Result', 'Rep 1', 'Rep 2', 'Rep 3', 'Site curve'].forEach((h, c) => sum.v(c, 21, h, S.head));
   const fits = [...results, pooled], cols = [...blocks.map(o => o.d), 23], keys = ['pts', 'n', 'a', 'r2', 'tb', 'basic'];
   FIT_LABELS.forEach((l, j) => {
@@ -1149,6 +1166,30 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { ke
 document.querySelector('.container').addEventListener('change', saveDraft);
 if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
 window.addEventListener('load', gpsStart);
+</script>
+<script>
+// Esri / Impact Observatory 10 m annual land cover from Sentinel-2
+const LULC = { 1: 'Water', 2: 'Trees', 4: 'Flooded vegetation', 5: 'Crops', 7: 'Built area', 8: 'Bare ground', 9: 'Snow/ice', 10: 'Clouds', 11: 'Rangeland' };
+function showLulc(msg) {
+  const same = $('lulcKey').value === `${$('latInput').value},${$('lonInput').value}`;
+  $('lulcShow').value = msg || (same ? $('lulcAuto').value : '');
+}
+async function fetchLulc() {
+  const lat = $('latInput').value, lon = $('lonInput').value;
+  if (!lat || !lon) return showLulc('Capture GPS first');
+  if (!navigator.onLine) return showLulc('No internet: try later');
+  showLulc('Getting land cover…');
+  try {
+    const q = new URLSearchParams({ f: 'json', geometryType: 'esriGeometryPoint', returnGeometry: 'false', returnCatalogItems: 'false',
+      geometry: JSON.stringify({ x: Number(lon), y: Number(lat), spatialReference: { wkid: 4326 } }) });
+    const r = await fetch('https://ic.imagery1.arcgis.com/arcgis/rest/services/Sentinel2_10m_LandCover/ImageServer/identify?' + q, { signal: AbortSignal.timeout(30000) });
+    const name = LULC[(await r.json()).value];
+    if (!name) throw new Error('no class');
+    if (lat !== $('latInput').value || lon !== $('lonInput').value) return;
+    $('lulcAuto').value = name; $('lulcKey').value = `${lat},${lon}`;
+    showLulc(); saveDraft();
+  } catch (e) { showLulc('Not available: type it below'); }
+}
 </script>
 </body>
 </html>
