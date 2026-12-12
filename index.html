@@ -104,6 +104,11 @@
     <div class="action-bar">
       <button class="btn btn-green" onclick="exportAllCsv()">Download Master CSV</button>
       <button class="btn btn-green" onclick="exportAllExcel()">📊 Download Master Excel</button>
+    <div style="margin-top:10px; padding:8px; border:1px dashed #64748B; border-radius:8px;">
+      <strong>Supervisor: combine submitted Excel files</strong>
+      <input type="file" id="importFiles" accept=".xlsx" multiple onchange="importSubmitted(this.files)">
+      <div id="importMsg" style="font-size:12px; margin-top:4px;"></div>
+    </div>
       <button class="btn btn-wa" onclick="sendWhatsAppBatch()">Send Summary via WhatsApp</button>
       <button class="btn btn-secondary" onclick="newSite()">+ Start New Site</button>
     </div>
@@ -140,17 +145,6 @@
         <input type="text" id="siteId" value="IR-01">
       </div>
     </div>
-    <div style="border:2px solid #8EA9DB; border-radius:8px; padding:8px; margin-bottom:8px;"><strong>Soil description (type it here)</strong><div class="grid-2"><div><label>Horizon</label><input type="text" id="mHorizon" placeholder="e.g. Ap, Bt"></div><div><label>Field texture</label><input type="text" id="mTexture" placeholder="e.g. Clay loam"></div><div><label>Munsell colour</label><input type="text" id="mColour" placeholder="e.g. 10YR 3/2"></div><div><label>Field pH</label><input type="text" id="mPh" placeholder="e.g. 6.5"></div></div></div>
-    <div class="grid-2" style="margin-bottom:8px;">
-      <div>
-        <label>Soil Group (type or pick)</label>
-        <input type="text" id="soilUnit" list="wrbList" placeholder="Type or pick a soil group"><datalist id="wrbList"><option value="Acrisols"><option value="Alisols"><option value="Andosols"><option value="Arenosols"><option value="Calcisols"><option value="Cambisols"><option value="Chernozems"><option value="Fluvisols"><option value="Gleysols"><option value="Gypsisols"><option value="Histosols"><option value="Leptosols"><option value="Lixisols"><option value="Luvisols"><option value="Nitisols"><option value="Phaeozems"><option value="Planosols"><option value="Regosols"><option value="Solonchaks"><option value="Solonetz"><option value="Stagnosols"><option value="Umbrisols"><option value="Vertisols"></datalist>
-      </div>
-      <div>
-        <label>Target Depth Interval (cm)</label>
-        <input type="text" id="depthInterval" value="0 - 30 cm">
-      </div>
-    </div>
     <div class="grid-2" style="margin-bottom:8px;">
       <div>
         <label>Survey Date</label>
@@ -184,8 +178,6 @@
       </div>
       <button class="btn btn-primary" id="gpsBtn" onclick="captureGPS()" title="Capture GPS & Elevation">📍 GPS</button>
     </div>
-    <div style="border:1px dashed #64748B; border-radius:8px; padding:8px; margin-top:8px;"><strong>External GPS device (manual, WGS 84)</strong><div class="grid-2"><div><label>Latitude (°)</label><input type="number" step="any" id="extLat"></div><div><label>Longitude (°)</label><input type="number" step="any" id="extLon"></div><div><label>Altitude (masl)</label><input type="number" step="any" id="extAlt"></div><div><label>Device name</label><input type="text" step="any" id="extDevice"></div></div></div>
-    <input type="hidden" id="gpsAcc"><input type="hidden" id="gpsTime"><input type="hidden" id="lulcAuto"><input type="hidden" id="lulcKey">
     <div class="grid-2" id="projRow" style="margin-top:8px;">
       <div>
         <label id="eastLabel">Easting (m)</label>
@@ -196,10 +188,30 @@
         <input type="number" step="any" id="northInput" readonly style="background:#E2E8F0" placeholder="996000" oninput="projToGeo()">
       </div>
     </div>
-    <button type="button" class="btn btn-secondary" onclick="fetchSoil()">🌍 Get SoilGrids soil data</button>
-    <div id="soilBox" style="font-size:12px; margin-top:6px; overflow-x:auto;"></div>
     <div id="gpsHelp" class="hidden" style="background:#FEF3C7; border:1px solid #F59E0B; border-radius:8px; padding:10px; margin-top:8px; font-size:12px;"></div>
     <div id="gpsStatus" style="font-size:11px; color:#64748B; margin-top:6px;">Lat/Lon are always WGS 84; Easting/Northing follow the selected CRS.</div>
+    <div style="border:1px dashed #64748B; border-radius:8px; padding:8px; margin-top:8px;"><strong>External GPS device (manual, WGS 84)</strong><div class="grid-2"><div><label>Latitude (°)</label><input type="number" step="any" id="extLat"></div><div><label>Longitude (°)</label><input type="number" step="any" id="extLon"></div><div><label>Altitude (masl)</label><input type="number" step="any" id="extAlt"></div><div><label>Device name</label><input type="text" step="any" id="extDevice"></div></div></div>
+    <input type="hidden" id="gpsAcc"><input type="hidden" id="gpsTime"><input type="hidden" id="lulcAuto"><input type="hidden" id="lulcKey">
+    <div class="grid-2" style="margin-bottom:8px;">
+      <div><label>Land cover from Sentinel-2 (auto)</label><input type="text" id="lulcShow" readonly style="background:#E2E8F0"><button type="button" class="btn btn-primary" onclick="fetchLulc()">🛰️ Get land cover</button></div>
+      <div><label>Land use / cover (field observation)</label><input type="text" id="landUse" placeholder="e.g. Cropland, fallow"></div>
+    </div>
+    <div class="grid-3" style="margin-bottom:8px;">
+      <div>
+        <label>Reference Soil Group (RSG)</label>
+        <input type="text" id="soilUnit" list="wrbList" placeholder="Type or pick a soil group"><datalist id="wrbList"><option value="Acrisols"><option value="Alisols"><option value="Andosols"><option value="Arenosols"><option value="Calcisols"><option value="Cambisols"><option value="Chernozems"><option value="Fluvisols"><option value="Gleysols"><option value="Gypsisols"><option value="Histosols"><option value="Leptosols"><option value="Lixisols"><option value="Luvisols"><option value="Nitisols"><option value="Phaeozems"><option value="Planosols"><option value="Regosols"><option value="Solonchaks"><option value="Solonetz"><option value="Stagnosols"><option value="Umbrisols"><option value="Vertisols"></datalist>
+      </div>
+      <div>
+        <label>Soil texture</label>
+        <input type="text" id="mTexture" list="texList" placeholder="e.g. Clay loam"><datalist id="texList"><option value="Sand"><option value="Loamy sand"><option value="Sandy loam"><option value="Loam"><option value="Silt loam"><option value="Silt"><option value="Sandy clay loam"><option value="Clay loam"><option value="Silty clay loam"><option value="Sandy clay"><option value="Silty clay"><option value="Clay"></datalist>
+      </div>
+      <div>
+        <label>Soil depth (cm)</label>
+        <input type="text" id="depthInterval" value="0 - 30 cm">
+      </div>
+    </div>
+    <button type="button" class="btn btn-secondary" onclick="fetchSoil()">🌍 Get SoilGrids soil data</button>
+    <div id="soilBox" style="font-size:12px; margin-top:6px; overflow-x:auto;"></div>
   </div>
 
   <div class="card">
@@ -210,8 +222,6 @@
       <div><label>Driving depth (cm)</label><input type="number" id="dDrive" value="10" oninput="saveDraft()"></div>
     </div>
     <div class="grid-2" style="margin-bottom:8px;">
-      <div><label>Land cover from Sentinel-2 (auto)</label><input type="text" id="lulcShow" readonly style="background:#E2E8F0"><button type="button" class="btn btn-primary" onclick="fetchLulc()">🛰️ Get land cover</button></div>
-      <div><label>Land use / cover (field observation)</label><input type="text" id="landUse" placeholder="e.g. Cropland, fallow"></div>
       <div><label>Initial soil moisture</label><select id="moisture"><option value="">Select</option><option>Dry</option><option>Slightly moist</option><option>Moist</option><option>Wet</option></select></div>
     </div>
     <label>What do you read?</label>
@@ -409,6 +419,7 @@ function todayStr() {
 const CRC_TABLE = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 function crc32(b) { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC_TABLE[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
 function makeZip(files) {
+  if (typeof EMBED !== 'undefined' && EMBED) addDataSheet(files, EMBED);
   const enc = new TextEncoder(), chunks = [], central = []; let off = 0;
   for (const [name, text] of Object.entries(files)) {
     const nb = enc.encode(name), data = enc.encode(text), crc = crc32(data);
@@ -431,7 +442,7 @@ function xmlEsc(v) { return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;
 
 // SoilGrids 2.0 (ISRIC): modelled 250 m estimates, not a field description
 var soil = null;
-var MANUAL = [['mHorizon', 'Horizon'], ['mTexture', 'Field texture'], ['mColour', 'Munsell colour'], ['mPh', 'Field pH']];
+var MANUAL = [['mTexture', 'Field texture']];
 const SG = 'https://rest.isric.org/soilgrids/v2.0/';
 const SG_PROPS = ['clay', 'sand', 'silt', 'phh2o', 'soc', 'bdod', 'cec'];
 const coordKey = () => `${document.getElementById('latInput').value},${document.getElementById('lonInput').value}`;
@@ -489,6 +500,8 @@ async function fetchSoil() {
     });
     const wrb = (cls?.wrb_class_probability || []).map(c => `${c[0]} ${c[1]}%`).join(', ') || cls?.wrb_class_name || 'No data';
     soil = { key, wrb, depth: `${top}-${bottom} cm`, values };
+    const tx = document.getElementById('mTexture');
+    if (!tx.value && values.clay != null && values.sand != null && values.silt != null) tx.value = texture(values.clay, values.sand, values.silt);
     const unit = document.getElementById('soilUnit');
     if (!unit.value && cls?.wrb_class_name) unit.value = `${cls.wrb_class_name} (SoilGrids estimate)`;
     showSoil();
@@ -501,7 +514,7 @@ const TIMES = INTERVALS.reduce((a, d) => { a.push((a.length ? a[a.length - 1] : 
 const N = TIMES.length, LAST = TIMES[N - 1];
 const KEY = 'ir_kostiakov_sites_v1', DRAFT = 'ir_kostiakov_draft_v1';
 const $ = id => document.getElementById(id);
-const FIELDS = ['extLat','extLon','extAlt','extDevice','gpsAcc','gpsTime','lulcAuto','lulcKey','enumName','siteId','mHorizon','mTexture','mColour','mPh','soilUnit','depthInterval','surveyDate','crsSelect','latInput','lonInput','altInput','eastInput','northInput','dInner','dOuter','dDrive','landUse','moisture','readMode','fieldNotes'];
+const FIELDS = ['extLat','extLon','extAlt','extDevice','gpsAcc','gpsTime','lulcAuto','lulcKey','enumName','siteId','mTexture','soilUnit','depthInterval','surveyDate','crsSelect','latInput','lonInput','altInput','eastInput','northInput','dInner','dOuter','dDrive','landUse','moisture','readMode','fieldNotes'];
 const blank = () => [0,1,2].map(() => ({ level: Array(N).fill(''), refill: Array(N).fill('') }));
 let reps = blank(), activeRep = 0, results = [], pooled = null;
 const num = v => (v === '' || v == null || isNaN(parseFloat(v))) ? null : parseFloat(v);
@@ -741,7 +754,7 @@ function deleteSite(i) {
 }
 function newSite() {
   if (reps.some(r => r.level.some(v => v !== '')) && !confirm('Clear the screen? Save first if you need these readings.')) return;
-  ['mHorizon','mTexture','mColour','mPh','soilUnit','latInput','lonInput','altInput','eastInput','northInput','fieldNotes','landUse','extLat','extLon','extAlt','extDevice','gpsAcc','gpsTime','lulcAuto','lulcKey','lulcShow'].forEach(id => { $(id).value = ''; });
+  ['mTexture','soilUnit','latInput','lonInput','altInput','eastInput','northInput','fieldNotes','landUse','extLat','extLon','extAlt','extDevice','gpsAcc','gpsTime','lulcAuto','lulcKey','lulcShow'].forEach(id => { $(id).value = ''; });
   $('siteId').value = `IR-${String(savedSites().length + 1).padStart(2, '0')}`;
   $('surveyDate').value = todayStr();
   reps = blank(); soil = null; showSoil(); resetTimers(); fillInputs(); recalculate(); saveDraft();
@@ -1189,6 +1202,72 @@ async function fetchLulc() {
     $('lulcAuto').value = name; $('lulcKey').value = `${lat},${lon}`;
     showLulc(); saveDraft();
   } catch (e) { showLulc('Not available: type it below'); }
+}
+</script>
+<script>
+// Every exported workbook carries its site records in a hidden sheet so the supervisor can merge files
+var EMBED = null;
+const MERGE = { get: () => savedSites(), put: l => localStorage.setItem(KEY, JSON.stringify(l)), refresh: () => refreshSaved(), cur: () => payload(), site: 'exportSiteExcel', all: 'exportAllExcel' };
+function addDataSheet(files, list) {
+  const json = JSON.stringify(list), esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  let rows = '';
+  for (let i = 0, r = 1; i < json.length; i += 30000, r++) rows += `<row r="${r}"><c r="A${r}" t="inlineStr"><is><t xml:space="preserve">${esc(json.slice(i, i + 30000))}</t></is></c></row>`;
+  files['xl/worksheets/sheetData1.xml'] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>' + rows + '</sheetData></worksheet>';
+  files['xl/workbook.xml'] = files['xl/workbook.xml'].replace('</sheets>', '<sheet xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" name="_data" sheetId="99" state="veryHidden" r:id="rIdData1"/></sheets>');
+  files['xl/_rels/workbook.xml.rels'] = files['xl/_rels/workbook.xml.rels'].replace('</Relationships>', '<Relationship Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="/xl/worksheets/sheetData1.xml" Id="rIdData1"/></Relationships>');
+  files['[Content_Types].xml'] = files['[Content_Types].xml'].replace('</Types>', '<Override PartName="/xl/worksheets/sheetData1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>');
+}
+[[MERGE.site, () => [MERGE.cur()]], [MERGE.all, () => MERGE.get()]].forEach(([name, getList]) => {
+  const orig = window[name];
+  window[name] = function () { EMBED = getList(); try { return orig.apply(this, arguments); } finally { EMBED = null; } };
+});
+async function readZip(buf) {
+  const v = new DataView(buf), u8 = new Uint8Array(buf);
+  let e = u8.length - 22; while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw new Error('not a zip');
+  const n = v.getUint16(e + 10, true); let c = v.getUint32(e + 16, true); const out = {};
+  for (let i = 0; i < n; i++) {
+    const m = v.getUint16(c + 10, true), cs = v.getUint32(c + 20, true), nl = v.getUint16(c + 28, true), xl = v.getUint16(c + 30, true), cl = v.getUint16(c + 32, true), lo = v.getUint32(c + 42, true);
+    const name = new TextDecoder().decode(u8.subarray(c + 46, c + 46 + nl));
+    const start = lo + 30 + v.getUint16(lo + 26, true) + v.getUint16(lo + 28, true);
+    out[name.replace(/^\//, '')] = { m, data: u8.subarray(start, start + cs) };
+    c += 46 + nl + xl + cl;
+  }
+  return out;
+}
+async function zipText(z, name) {
+  const f = z[name]; if (!f) return null;
+  if (f.m === 0) return new TextDecoder().decode(f.data);
+  return new Response(new Blob([f.data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+}
+async function sitesFromXlsx(file) {
+  const z = await readZip(await file.arrayBuffer()), dom = t => new DOMParser().parseFromString(t, 'application/xml');
+  const wb = dom(await zipText(z, 'xl/workbook.xml')), rels = dom(await zipText(z, 'xl/_rels/workbook.xml.rels'));
+  const sh = [...wb.getElementsByTagName('sheet')].find(x => x.getAttribute('name') === '_data');
+  if (!sh) throw new Error('no site data inside (file made by an older app version)');
+  const rid = sh.getAttribute('r:id') || sh.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
+  const rel = [...rels.getElementsByTagName('Relationship')].find(x => x.getAttribute('Id') === rid);
+  const target = rel.getAttribute('Target').replace(/^\//, '').replace(/^(?!xl\/)/, 'xl/');
+  const sst = z['xl/sharedStrings.xml'] ? [...dom(await zipText(z, 'xl/sharedStrings.xml')).getElementsByTagName('si')].map(si => [...si.getElementsByTagName('t')].map(t => t.textContent).join('')) : [];
+  const text = [...dom(await zipText(z, target)).getElementsByTagName('c')].map(c => c.getAttribute('t') === 's' ? sst[+c.getElementsByTagName('v')[0].textContent] : [...c.getElementsByTagName('t')].map(t => t.textContent).join('')).join('');
+  return JSON.parse(text);
+}
+async function importSubmitted(files) {
+  const msg = document.getElementById('importMsg'); let list = MERGE.get(), added = 0, updated = 0, same = 0; const bad = [];
+  const key = p => `${p.siteId || ''}|${(p.enumerator || p.enumName || '').trim().toLowerCase()}`;
+  for (const f of files) {
+    try {
+      for (const p of await sitesFromXlsx(f)) {
+        const i = list.findIndex(x => key(x) === key(p));
+        if (i < 0) { list.push(p); added++; }
+        else if ((p.timestamp || '') > (list[i].timestamp || '')) { list[i] = p; updated++; }
+        else same++;
+      }
+    } catch (e) { bad.push(`${f.name}: ${e.message}`); }
+  }
+  MERGE.put(list); MERGE.refresh();
+  msg.textContent = `Added ${added} site(s), updated ${updated}, skipped ${same} already present.` + (bad.length ? ' Could not read: ' + bad.join('; ') : '') + ' Now tap Download Master Excel.';
+  document.getElementById('importFiles').value = '';
 }
 </script>
 </body>

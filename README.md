@@ -34,3 +34,10 @@ Chrome blocks GPS when the app is opened as a file on the phone, so it must be o
 - Kostiakov: I = a·tⁿ (I = cumulative infiltration in mm, t in minutes).
 - Basic infiltration rate: taken at tb = 600(1 − n) minutes, shown in mm/h and cm/h.
 - Site value: geometric mean of the replications.
+
+## Combining files from several enumerators (supervisor)
+1. Collect the Excel files the enumerators send. A site file, or an all-sites file from one enumerator, both work. Files from different enumerators and from the same enumerator's different sites can be mixed.
+2. Open the app, tap **Saved sites**, and under **Supervisor: combine submitted Excel files** select all the received files.
+3. Tap **Download Master Excel**. It lists every site with its enumerator.
+- Files made by older app versions can't be read. A site sent twice by the same enumerator keeps only the latest save.
+- Keep the app's Excel files as sent: the hidden `_data` sheet is what makes merging work.
