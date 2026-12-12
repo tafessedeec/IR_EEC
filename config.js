@@ -1,6 +1,6 @@
 // Set by the supervisor. Leave serverUrl empty only for testing: the app is then NOT protected.
 window.PROJECT_CONFIG = {
-  serverUrl: 'https://script.google.com/macros/s/AKfycbzI9vNINl5A65dHnyzih89bFm0s6SxbboW553uXdoIOUX8mLoUySg8wrmZIsn_jJs5m/exec',            // paste the Apps Script web app URL (ends with /exec)
+  serverUrl: 'https://script.google.com/macros/s/AKfycbzXVbmWd074Ze5g5kQL-oFv6fb4L8pUBFM1pE5Npar_ZR-xnUgIyU7HqSmAqGMMFOq6/exec',            // paste the Apps Script web app URL (ends with /exec)
   projectName: 'RV-3A',
   organisation: 'EEC',
   countryCode: 'ET',
