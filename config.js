@@ -4,7 +4,7 @@ window.PROJECT_CONFIG = {
   projectName: 'RV-3A',
   organisation: 'EEC',
   countryCode: 'ET',
-  regionCodes: ['AA','AF','AM','BE','CE','DD','GA','HA','OR','SI','SO','SE','SW','TI'],      // Codes to show a region list
+  regionCodes: ['SE'],      // Code to show a region list
   projectCode: 'RV-3A',
   graceDays: 28             // days an enumerator can work offline before the code is checked again
 };
