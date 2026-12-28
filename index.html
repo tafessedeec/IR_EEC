@@ -988,7 +988,25 @@ function workbook(sheets) {
   files['xl/styles.xml'] = `<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="0.0000"/></numFmts><fonts count="4">${font('')}${font('<b/><color rgb="FFFFFFFF"/>')}${font('<color rgb="FF0000FF"/>')}${font('<b/>')}</fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${fill('FF1F4E78')}${fill('FFFFF2CC')}</fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="6">${xf(0, 0, 0)}${xf(0, 1, 2, '<alignment wrapText="1" vertical="center"/>')}${xf(0, 2, 3)}${xf(2, 0, 0)}${xf(164, 0, 0)}${xf(0, 3, 0)}</cellXfs></styleSheet>`;
   files['[Content_Types].xml'] = `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${types}</Types>`;
   files['_rels/.rels'] = rels([['officeDocument', 'xl/workbook.xml']]);
+  cacheCharts(files, sheets);
   return makeZip(files);
+}
+// store the plotted values inside each chart, so viewers that do not recalculate still show every point
+function cacheCharts(files, sheets) {
+  const col = l => [...l].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0), letters = n => n ? letters((n - 1) / 26 | 0) + String.fromCharCode(65 + (n - 1) % 26) : '';
+  for (const k of Object.keys(files)) {
+    if (!k.startsWith('xl/charts/')) continue;
+    files[k] = files[k].replace(/<c:numRef><c:f>([^<]+)<\/c:f><\/c:numRef>/g, (all, f) => {
+      const m = /^'?([^'!]+)'?!\$?([A-Z]+)\$?(\d+):\$?([A-Z]+)\$?(\d+)$/.exec(f); if (!m) return all;
+      const i = sheets.findIndex(s => s.name === m[1]); if (i < 0) return all;
+      const xml = files[`xl/worksheets/sheet${i + 1}.xml`]; let pts = '', n = 0;
+      for (let r = +m[3]; r <= +m[5]; r++, n++) {
+        const c = new RegExp(`<c r="${letters(col(m[2]))}${r}"[^>]*?(?:/>|>(.*?)</c>)`).exec(xml), v = c && c[1] && /<v>([^<]*)<\/v>/.exec(c[1]);
+        if (v && v[1] !== '' && !isNaN(v[1])) pts += `<c:pt idx="${n}"><c:v>${v[1]}</c:v></c:pt>`;
+      }
+      return `<c:numRef><c:f>${f}</c:f><c:numCache><c:formatCode>General</c:formatCode><c:ptCount val="${n}"/>${pts}</c:numCache></c:numRef>`;
+    });
+  }
 }
 const classFormula = c => `IF(${c}<=0,"Pending Data",IF(${c}<1,"${classify(0.5)}",IF(${c}<5,"${classify(2)}",IF(${c}<20,"${classify(10)}",IF(${c}<60,"${classify(30)}",IF(${c}<125,"${classify(80)}",IF(${c}<250,"${classify(150)}","${classify(300)}")))))))`;
 // Fit cells (points, n, a, R2, tb, basic) from two log columns
@@ -1135,6 +1153,8 @@ function exportSiteExcel() {
     return { col: 5, row: 1 + k * 31, title: `${g}: CI and IR (Kostiakov)`, xl: 'Time (min)', yl: 'CI (mm)', yr: 'IR (mm/h); divide by 10 for cm/h',
       series: [line('CI measured', 0, 0, false, false), line('CI fitted', 1, 0, true, false), line('IR measured', 2, 1, false, true), line('IR fitted', 3, 1, true, true)] };
   });
+  // with pictures on the first sheet, the editable Excel charts move to ChartData
+  if (typeof USE_GRAPHS !== 'undefined' && USE_GRAPHS) { chart.charts = sum.charts.map(c => ({ ...c, col: 14 })); sum.charts = []; }
   download(workbook([sum, inp, calc, chart]), `${fileSafe(p.siteId)}_IR_${p.surveyDate || 'nodate'}_Workbook.xlsx`);
 }
 function exportAllExcel() {
@@ -1566,7 +1586,7 @@ setInterval(() => {
 </script>
 <script>
 // The same pictures are also placed in the sheets that hold the native charts, so CI and IR are visible together in every viewer
-const PIC_PLAN = { Summary: [['site', 16, 1], ['rep1', 16, 32], ['rep2', 16, 63], ['rep3', 16, 94]], ChartData: [['site', 0, 26], ['rep1', 0, 52], ['rep2', 0, 78], ['rep3', 0, 104]] };
+const PIC_PLAN = { Summary: [['site', 6, 1], ['rep1', 6, 32], ['rep2', 6, 63], ['rep3', 6, 94]], ChartData: [['site', 0, 26], ['rep1', 0, 52], ['rep2', 0, 78], ['rep3', 0, 104]] };
 function sheetFile_(files, name) {
   const m = new RegExp(`<sheet [^>]*name="${name}"[^>]*>`).exec(files['xl/workbook.xml']); if (!m) return null;
   const id = /r:id="([^"]+)"/.exec(m[0]); if (!id) return null;
@@ -1823,6 +1843,37 @@ setInterval(autoAez, 2500);
   window.addEventListener('online', retry);
   document.addEventListener('focusin', e => { if (e.target.type === 'number') capture(); });
   setTimeout(capture, 2000);
+})();
+</script>
+<script>
+/* licence check: sends only the client ID, never field data */
+(() => {
+  const C = window.PROJECT_CONFIG || {}; if (!C.licenseUrl) return;
+  const KEY = 'licence:' + C.licenseId;
+  const read = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } };
+  function show(text, block) {
+    let d = document.getElementById('licBox');
+    if (!text) { if (d) d.remove(); return; }
+    if (!d) { d = document.createElement('div'); d.id = 'licBox'; document.body.appendChild(d); }
+    d.textContent = text;
+    d.style.cssText = 'position:fixed;left:0;right:0;z-index:99999;font:600 15px system-ui;text-align:center;' + (block ? 'top:0;bottom:0;padding:40vh 24px 0;background:#0F3D3A;color:#fff' : 'bottom:0;padding:8px;background:#FEF3C7;color:#78350F');
+  }
+  function apply() {
+    const s = read(), now = Date.now();
+    if (!s) return show('Connect to the internet to activate this app.', true);
+    if (!s.ok) return show(s.msg, true);
+    if (s.until && new Date().toISOString().slice(0, 10) > s.until) return show('Licence period has ended. Connect to the internet to check for renewal.', true);
+    if (now - s.at > (C.graceDays || 14) * 864e5 || now < s.at - 864e5) return show('Connect to the internet to recheck the licence.', true);
+    show(s.msg, false);
+  }
+  async function check() {
+    try {
+      const r = await (await fetch(C.licenseUrl + '?id=' + encodeURIComponent(C.licenseId), { cache: 'no-store' })).json();
+      if (typeof r.ok === 'boolean') localStorage.setItem(KEY, JSON.stringify({ ...r, at: Date.now() }));
+    } catch (e) { /* offline: rely on the last answer */ }
+    apply();
+  }
+  apply(); check(); addEventListener('online', check); setInterval(check, 6 * 3600000);
 })();
 </script>
 </body>
