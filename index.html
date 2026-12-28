@@ -197,7 +197,7 @@
     <input type="hidden" id="gpsAcc"><input type="hidden" id="gpsTime"><input type="hidden" id="lulcAuto"><input type="hidden" id="lulcKey">
     <div class="grid-2" style="margin-bottom:8px;">
       <div><label>Land cover from Sentinel-2 (auto)</label><input type="text" id="lulcShow" readonly style="background:#E2E8F0"><button type="button" class="btn btn-primary" onclick="fetchLulc()">🛰️ Get land cover</button></div>
-      <div><label>Land use / cover (field observation)</label><input type="text" id="landUse" placeholder="e.g. Cropland, fallow"></div>
+      <div><label>Current land use (field observation)</label><input type="text" id="landUse" placeholder="e.g. Cropland, fallow"></div>
     </div>
     <div class="grid-3" style="margin-bottom:8px;">
       <div>
@@ -254,7 +254,6 @@
     <h2 class="card-title">4. Save &amp; Submit Site Record</h2>
     <div class="action-bar">
       <button class="btn btn-primary" onclick="saveSite()">💾 Save Offline</button>
-      <button class="btn btn-secondary" onclick="newSite()">+ New Site</button>
       <button class="btn btn-secondary" onclick="loadSample()">🧪 Load Sample Data</button>
       <button class="btn btn-wa" id="submitBtn" onclick="submitToProject()">🚀 Submit to project server</button>
       <button class="btn btn-green" onclick="exportSiteExcel()">📊 Download Excel (formulas + graphs)</button>
@@ -271,6 +270,19 @@
     </div>
   </div>
 </div>
+<script>
+(function () {
+  const F = [['preWet', 'Pre-wetting done'], ['preWetMin', 'Pre-wetting duration (min)'], ['waterSource', 'Water source'], ['waterUsed1', 'Water used Rep 1 (L)'], ['wetDepth1', 'Wetting depth Rep 1 (cm)'], ['waterUsed2', 'Water used Rep 2 (L)'], ['wetDepth2', 'Wetting depth Rep 2 (cm)'], ['waterUsed3', 'Water used Rep 3 (L)'], ['wetDepth3', 'Wetting depth Rep 3 (cm)']], $id = i => document.getElementById(i);
+  const box = document.createElement('div'); box.className = 'grid-2';
+  F.forEach(([id, label]) => { const d = document.createElement('div'); d.innerHTML = '<label>' + label + ' *</label>' + (id === 'preWet' ? '<select id="preWet"><option value="">Select</option><option>Yes</option></select>' : id === 'waterSource'
+    ? '<select id="waterSource"><option value="">Select</option><option>River</option><option>Spring</option><option>Borehole / well</option><option>Pond / reservoir</option><option>Irrigation canal</option><option>Tap water</option><option>Other</option></select>'
+    : '<input type="number" min="0" step="0.1" inputmode="decimal" id="' + id + '">'); box.appendChild(d); });
+  $id('landUse').parentElement.after(box);
+  const top = document.createElement('button'); top.type = 'button'; top.className = 'btn btn-primary'; top.textContent = '+ New Site';
+  top.style.cssText = 'display:block;width:100%;margin:8px 0'; top.onclick = () => window.newSite();
+  const card = document.querySelector('.card'); card.parentElement.insertBefore(top, card);
+})();
+</script>
 <script>
 function gpsMsg(t, color) {
   const el = document.getElementById('gpsStatus');
@@ -536,7 +548,7 @@ const TIMES = INTERVALS.reduce((a, d) => { a.push((a.length ? a[a.length - 1] : 
 const N = TIMES.length, LAST = TIMES[N - 1];
 const KEY = 'ir_kostiakov_sites_v1', DRAFT = 'ir_kostiakov_draft_v1';
 const $ = id => document.getElementById(id);
-const FIELDS = ['repName1','repName2','repName3','aezTrad', 'aezMoa','tStart','tEnd','extLat','extLon','extAlt','extDevice','gpsAcc','gpsTime','lulcAuto','lulcKey','enumName','siteId','mTexture','soilUnit','depthInterval','surveyDate','crsSelect','latInput','lonInput','altInput','eastInput','northInput','dInner','dOuter','dDrive','landUse','moisture','readMode','fieldNotes'];
+const FIELDS = ['preWet','preWetMin','waterSource','waterUsed1','wetDepth1','waterUsed2','wetDepth2','waterUsed3','wetDepth3','repName1','repName2','repName3','aezTrad', 'aezMoa','tStart','tEnd','extLat','extLon','extAlt','extDevice','gpsAcc','gpsTime','lulcAuto','lulcKey','enumName','siteId','mTexture','soilUnit','depthInterval','surveyDate','crsSelect','latInput','lonInput','altInput','eastInput','northInput','dInner','dOuter','dDrive','landUse','moisture','readMode','fieldNotes'];
 const blank = () => [0,1,2].map(() => ({ level: Array(N).fill(''), refill: Array(N).fill('') }));
 let reps = blank(), activeRep = 0, results = [], pooled = null;
 const num = v => (v === '' || v == null || isNaN(parseFloat(v))) ? null : parseFloat(v);
@@ -777,7 +789,7 @@ function deleteSite(i) {
 }
 function newSite() {
   if (reps.some(r => r.level.some(v => v !== '')) && !confirm('Clear the screen? Save first if you need these readings.')) return;
-  ['mTexture','soilUnit','latInput','lonInput','altInput','eastInput','northInput','fieldNotes','landUse','repName1','repName2','repName3','aezTrad', 'aezMoa','tStart','tEnd','extLat','extLon','extAlt','extDevice','gpsAcc','gpsTime','lulcAuto','lulcKey','lulcShow'].forEach(id => { $(id).value = ''; });
+  ['mTexture','soilUnit','latInput','lonInput','altInput','eastInput','northInput','fieldNotes','landUse','preWet','preWetMin','waterSource','waterUsed1','wetDepth1','waterUsed2','wetDepth2','waterUsed3','wetDepth3','repName1','repName2','repName3','aezTrad', 'aezMoa','tStart','tEnd','extLat','extLon','extAlt','extDevice','gpsAcc','gpsTime','lulcAuto','lulcKey','lulcShow'].forEach(id => { $(id).value = ''; });
   $('siteId').value = `IR-${String(savedSites().length + 1).padStart(2, '0')}`;
   $('surveyDate').value = todayStr();
   reps = blank(); soil = null; showSoil(); resetTimers(); fillInputs(); recalculate(); saveDraft();
@@ -1122,7 +1134,7 @@ function exportSiteExcel() {
   const meta = [['Profile ID', p.siteId], ['Survey date', p.surveyDate], ['Enumerator', p.enumName], ['Reference Soil Group (RSG)', p.soilUnit], ['Soil depth (cm)', p.depthInterval],
     ['Latitude (WGS 84)', num(p.latInput)], ['Longitude (WGS 84)', num(p.lonInput)], ['CRS', crsName(p)], ['Easting (m)', num(p.eastInput)], ['Northing (m)', num(p.northInput)],
     ['Altitude (masl)', num(p.altInput)], ['Inner ring diameter (cm)', num(p.dInner)], ['Outer ring diameter (cm)', num(p.dOuter)], ['Ring driving depth (cm)', num(p.dDrive)],
-    ['Land use / cover', p.landUse], ['Initial soil moisture', p.moisture], ['Notes', p.fieldNotes]];
+    ['Current land use', p.landUse], ['Pre-wetting done', p.preWet], ['Pre-wetting duration (min)', p.preWetMin], ['Water source', p.waterSource], ['Water used Rep 1 (L)', p.waterUsed1], ['Wetting depth Rep 1 (cm)', p.wetDepth1], ['Water used Rep 2 (L)', p.waterUsed2], ['Wetting depth Rep 2 (cm)', p.wetDepth2], ['Water used Rep 3 (L)', p.waterUsed3], ['Wetting depth Rep 3 (cm)', p.wetDepth3], ['Initial soil moisture', p.moisture], ['Notes', p.fieldNotes]];
   meta.forEach((m, i) => { sum.v(0, 3 + i, m[0]); sum.v(1, 3 + i, m[1]); });
   [['Time started', p.tStart || ''], ['Time ended', p.tEnd || ''], ['Rep 1 data enumerator', p.repName1 || ''], ['Rep 2 data enumerator', p.repName2 || ''], ['Rep 3 data enumerator', p.repName3 || ''], ['Traditional AEZ', p.aezTrad || ''], ['MoA AEZ (18 major zones)', p.aezMoa || ''], ['GPS accuracy (m)', num(p.gpsAcc)], ['GPS capture time', p.gpsTime || ''], ['External latitude', num(p.extLat)], ['External longitude', num(p.extLon)],
     ['External altitude (masl)', num(p.extAlt)], ['External device', p.extDevice || ''], ['Sentinel-2 land cover (auto)', p.lulcKey === `${p.latInput},${p.lonInput}` ? p.lulcAuto : '']].forEach((m, i) => { sum.v(3, 3 + i, m[0]); sum.v(4, 3 + i, m[1]); });
@@ -1415,7 +1427,7 @@ async function submitToProject() {
   const q = queueGet().filter(x => x.id !== p.siteId);
   q.push({ id: p.siteId, soil: currentSoil() ? soilTableRows(currentSoil()).slice(1) : [], wrb: currentSoil() ? currentSoil().wrb : '', filename: p.siteId + '.xlsx', row: (p => ({ 'Profile ID': p.siteId, 'Enumerator': p.enumName, 'Survey date': p.surveyDate, 'Time started': isoLocal(p.tStart), 'Time ended': isoLocal(p.tEnd), 'Rep 1 enumerator': p.repName1, 'Rep 2 enumerator': p.repName2, 'Rep 3 enumerator': p.repName3, 'Traditional AEZ (field)': p.aezTrad, 'MoA AEZ (field)': p.aezMoa, 'Latitude': p.latInput, 'Longitude': p.lonInput, 'Altitude (masl)': p.altInput, 'GPS accuracy (m)': p.gpsAcc,
     'Ext. latitude': p.extLat, 'Ext. longitude': p.extLon, 'Ext. altitude': p.extAlt, 'RSG': p.soilUnit, 'Soil texture': p.mTexture, 'Soil depth (cm)': p.depthInterval,
-    'Land cover (Sentinel-2)': p.lulcKey === `${p.latInput},${p.lonInput}` ? p.lulcAuto : '', 'Land use (field)': p.landUse, 'Initial moisture': p.moisture, 'CI Rep 1 (mm)': ciLast(results[0]), 'CI Rep 2 (mm)': ciLast(results[1]), 'CI Rep 3 (mm)': ciLast(results[2]),
+    'Land cover (Sentinel-2)': p.lulcKey === `${p.latInput},${p.lonInput}` ? p.lulcAuto : '', 'Land use (field)': p.landUse, 'Pre-wetting done': p.preWet, 'Pre-wetting duration (min)': p.preWetMin, 'Water source': p.waterSource, 'Water used Rep 1 (L)': p.waterUsed1, 'Wetting depth Rep 1 (cm)': p.wetDepth1, 'Water used Rep 2 (L)': p.waterUsed2, 'Wetting depth Rep 2 (cm)': p.wetDepth2, 'Water used Rep 3 (L)': p.waterUsed3, 'Wetting depth Rep 3 (cm)': p.wetDepth3,  'Initial moisture': p.moisture, 'CI Rep 1 (mm)': ciLast(results[0]), 'CI Rep 2 (mm)': ciLast(results[1]), 'CI Rep 3 (mm)': ciLast(results[2]),
     'Basic IR Rep 1 (mm/h)': ((p.fits || [])[0] || {}).basicMmH, 'Basic IR Rep 2 (mm/h)': ((p.fits || [])[1] || {}).basicMmH, 'Basic IR Rep 3 (mm/h)': ((p.fits || [])[2] || {}).basicMmH,
     'Geomean basic IR (mm/h)': p.basicMmH, 'CV (%)': p.cvPercent, 'Class': p.irClass }))(p), xlsx: await b64(blob) });
   try { localStorage.setItem(QUEUE_KEY, JSON.stringify(q)); } catch (e) { return alert('Phone storage is full. Submit the waiting sites first.'); }
@@ -1752,7 +1764,7 @@ setInterval(autoAez, 2500);
       const e = el(id); if (!e || !empty(e.value)) return;
       e.classList.add('req-miss'); e.style.outline = '2px solid #DC2626'; out.push({ label, e });
     };
-    [['profileNo', 'Profile number'], ['regionSel', 'Region'], ['surveyDate', 'Survey date'], ['landUse', 'Land use (field)'], ['soilUnit', 'Soil unit (RSG)'],
+    [['profileNo', 'Profile number'], ['regionSel', 'Region'], ['surveyDate', 'Survey date'], ['landUse', 'Current land use'], ['preWet', 'Pre-wetting done'], ['preWetMin', 'Pre-wetting duration (min)'], ['waterSource', 'Water source'], ['waterUsed1', 'Water used Rep 1 (L)'], ['wetDepth1', 'Wetting depth Rep 1 (cm)'], ['waterUsed2', 'Water used Rep 2 (L)'], ['wetDepth2', 'Wetting depth Rep 2 (cm)'], ['waterUsed3', 'Water used Rep 3 (L)'], ['wetDepth3', 'Wetting depth Rep 3 (cm)'], ['soilUnit', 'Soil unit (RSG)'],
      ['mTexture', 'Soil texture'], ['depthInterval', 'Soil depth'], ['aezTrad', 'Traditional AEZ'], ['aezMoa', 'MoA agro-ecological zone'],
      ['repName1', 'Rep 1 enumerator'], ['repName2', 'Rep 2 enumerator'], ['repName3', 'Rep 3 enumerator']].forEach(f => need(...f));
     if (empty(el('latInput').value) || empty(el('lonInput').value)) { need('extLat', 'GPS position (phone GPS or external)'); need('extLon', 'External longitude'); }

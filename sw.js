@@ -1,4 +1,4 @@
-const CACHE = 'ir-kostiakov-v5b';
+const CACHE = 'ir-kostiakov-v5b-r5';
 self.addEventListener('install', e => {
   self.skipWaiting();
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', 'index.html', 'config.js'])));
