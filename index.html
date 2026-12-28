@@ -1885,7 +1885,14 @@ setInterval(autoAez, 2500);
     if (!s.ok) return show(s.msg, true);
     if (s.until && new Date().toISOString().slice(0, 10) > s.until) return show('Licence period has ended. Connect to the internet to check for renewal.', true);
     if (now - s.at > (C.graceDays || 14) * 864e5 || now < s.at - 864e5) return show('Connect to the internet to recheck the licence.', true);
-    show(s.msg, false);
+    line(s); show(s.msg, false);
+  }
+  // licence date under the title, in both field apps
+  function line(s) {
+    const h = document.querySelector('header h1'); if (!h) return;
+    let d = document.getElementById('licLine');
+    if (!d) { d = document.createElement('div'); d.id = 'licLine'; d.style.cssText = 'font:600 12px system-ui;color:#FDE68A;margin-top:2px;'; h.parentElement.appendChild(d); }
+    d.textContent = s.end === 'PERPETUAL' || (!s.end && !s.until) ? 'Licence: no expiry date' : s.end ? 'Licence ends on ' + s.end : 'Licence valid until ' + s.until;
   }
   async function check() {
     try {
